@@ -245,6 +245,19 @@ python -m venv .venv-f5 --system-site-packages
 и torchcodec. Нужные при импорте зависимости Trainer перечислены в
 `requirements-f5.txt`, хотя обучение здесь не запускается.
 
+Для CPU-запуска без TorchCodec подходит пара `torch==2.8.0` и
+`torchaudio==2.8.0` из CPU-индекса PyTorch. В более новых версиях
+`torchaudio.load` требует TorchCodec. На Linux в отдельном окружении
+установи совместимую пару до остальных зависимостей:
+
+```bash
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0
+```
+
+Для своего референса укажи в копии пресета пути `engine_params.speaker_wav`
+и `engine_params.ref_text_file`. Расшифровка должна соответствовать
+выбранному фрагменту. Для явного запуска на CPU задай `device: cpu`.
+
 Образец — собственная запись команды `voices/speaker_ru_1.wav`, 8 секунд,
 из того же исходника, который использовали для XTTS. F5 также требует
 соответствующий текст в `voices/speaker_ru_1.txt`. Его можно записать вручную
