@@ -36,7 +36,10 @@ class Preset:
 
 
 def _from_file(path: Path) -> Preset:
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise ValueError(f"{path}: некорректный YAML: {exc}") from exc
     if not isinstance(data, dict) or "engine" not in data:
         raise ValueError(f"{path}: нет обязательного поля 'engine'")
     try:

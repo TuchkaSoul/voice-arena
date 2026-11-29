@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
 import soundfile as sf
-from pathlib import Path
 
 from synth import channel as channel_mod
 from synth import corpus, evaluation, manifest, presets, text
@@ -143,7 +143,10 @@ def cmd_effects(args: argparse.Namespace) -> int:
 
 def cmd_validate_processing(args: argparse.Namespace) -> int:
     preset = presets.load(args.preset)
-    print(f"{preset.name}: {', '.join(effect.name + (' [выкл.]' if not effect.enabled else '') for effect in preset.processing) or 'цепочка пуста'}")
+    effects = [effect.name + (" [выкл.]" if not effect.enabled else "")
+               for effect in preset.processing]
+    summary = ", ".join(effects) or "цепочка пуста"
+    print(f"{preset.name}: {summary}")
     return 0
 
 

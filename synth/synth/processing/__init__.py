@@ -10,7 +10,7 @@ import subprocess
 
 import numpy as np
 
-from synth.channel import ffmpeg_path
+from synth.ffmpeg import ffmpeg_path
 
 
 @dataclass(frozen=True)

@@ -12,10 +12,11 @@
 """
 from __future__ import annotations
 
-import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+
+from synth.ffmpeg import FfmpegMissing as FfmpegMissing, ffmpeg_path as ffmpeg_path
 
 TARGET_SR = 16000
 
@@ -90,20 +91,6 @@ CHANNELS: dict[str, Channel] = {
 # в комнате. Появится в раунде 5 отдельной процедурой, а здесь оставлен
 # явной заглушкой, чтобы имя канала было зарезервировано уже сейчас.
 ROOM = "room"
-
-
-class FfmpegMissing(RuntimeError):
-    pass
-
-
-def ffmpeg_path() -> str:
-    path = shutil.which("ffmpeg")
-    if not path:
-        raise FfmpegMissing(
-            "ffmpeg не найден в PATH. Windows: winget install Gyan.FFmpeg, "
-            "затем перезапустить терминал."
-        )
-    return path
 
 
 def get(name: str) -> Channel:

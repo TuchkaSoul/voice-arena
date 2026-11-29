@@ -68,8 +68,8 @@ def _draw(axes, track: Track, label: str, librosa) -> None:
     power = np.abs(librosa.stft(padded, n_fft=fft_size, hop_length=hop)) ** 2
     mel = librosa.feature.melspectrogram(S=power, sr=sr, n_fft=fft_size, n_mels=40)
     span = (0, len(padded) / sr, 0, sr / 2)
-    spectrogram = librosa.power_to_db(power, ref=np.max, top_db=80)
-    mel_db = librosa.power_to_db(mel, ref=np.max, top_db=80)
+    spectrogram = librosa.power_to_db(power, ref=float(power.max()) or 1.0)
+    mel_db = librosa.power_to_db(mel, ref=float(mel.max()) or 1.0)
     axes[1].imshow(spectrogram, origin="lower", aspect="auto", extent=span, vmin=-80, vmax=0)
     axes[1].set(title="Спектрограмма · дБ относительно максимума", ylabel="Гц")
     axes[2].imshow(mel_db, origin="lower", aspect="auto",
@@ -92,6 +92,12 @@ def _draw(axes, track: Track, label: str, librosa) -> None:
     axes[4].hist(track.loudness, bins=bins)
     axes[4].set(title="Распределение громкости по окнам 20 мс",
                 xlabel="RMS, дБFS", ylabel="Окна")
+    lengths = track.pause_spans[:, 1] - track.pause_spans[:, 0]
+    if lengths.size:
+        axes[5].hist(lengths, bins="auto")
+    else:
+        axes[5].text(.5, .5, "Нет пауз ≥ 0,1 с", transform=axes[5].transAxes, ha="center")
+    axes[5].set(title="Распределение длительности пауз", xlabel="Длительность, с", ylabel="Паузы")
     for ax in axes[:4]:
         ax.set(xlabel="Время, с", xlim=(0, len(audio) / sr))
 
@@ -113,11 +119,15 @@ def write_report(
         tracks["processed"] = Track.read(processed)
     summary = {key: track.summary for key, track in tracks.items()}
     labels = {"source": "Исходная запись", "processed": "Обработанная запись"}
-    figure = Figure(figsize=(7 * len(tracks), 13), layout="constrained")
+    figure = Figure(figsize=(7 * len(tracks), 15), layout="constrained")
     FigureCanvasAgg(figure)
-    axes = figure.subplots(5, len(tracks), squeeze=False)
+    axes = figure.subplots(6, len(tracks), squeeze=False)
     for index, (key, track) in enumerate(tracks.items()):
         _draw(axes[:, index], track, labels[key], librosa)
+
+    peak = max(1.0, *(track.summary["peak"] for track in tracks.values()))
+    for ax in axes[0]:
+        ax.set_ylim(-peak * 1.05, peak * 1.05)
 
     output.mkdir(parents=True, exist_ok=True)
     figure.savefig(output / "audio.png", dpi=120)

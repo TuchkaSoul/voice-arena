@@ -94,3 +94,13 @@ def test_preset_compatibility_and_validation(tmp_path):
     path.write_text("engine: piper\nprocessing: [{type: tempo, params: {rate: 0}}]\n", encoding="utf-8")
     with pytest.raises(ValueError, match=r"sample.yaml: processing\[1\].*tempo.rate"):
         load("sample", tmp_path)
+
+
+def test_preset_reports_invalid_yaml(tmp_path):
+    from synth.presets import load
+
+    directory = tmp_path / "presets" / "open"
+    directory.mkdir(parents=True)
+    (directory / "sample.yaml").write_text("engine: [", encoding="utf-8")
+    with pytest.raises(ValueError, match="sample.yaml: некорректный YAML"):
+        load("sample", tmp_path)
