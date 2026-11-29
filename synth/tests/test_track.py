@@ -83,3 +83,28 @@ def test_track_uses_processed_audio_and_resamples(tmp_path, monkeypatch):
     assert sr == 24000
     assert len(signal) == 2400
     assert signal[1000] == pytest.approx(.2, abs=.0001)
+
+
+def test_assemble_crossfade_has_no_silent_gap(tmp_path):
+    audio = np.full(1200, .2, dtype=np.float32)
+    path = tmp_path / "line.wav"
+    sf.write(path, audio, track.TRACK_SR, subtype="FLOAT")
+    script = tmp_path / "scene.yaml"
+    script.write_text("""segments:
+  - {text: First, preset: a, trim_end_sec: 0.01, crossfade_after_sec: 0.01}
+  - {text: Second, preset: b, trim_start_sec: 0.02}
+""")
+    result = track.assemble(track.load_script(script), [path, path], tmp_path)
+    signal, _ = sf.read(result)
+    timeline = json.loads((tmp_path / "track.json").read_text())["segments"]
+    assert len(signal) == 1440
+    assert timeline[1]["start_sample"] == 720
+    assert timeline[0]["end_sample"] == 960
+    assert np.min(signal[720:960]) >= .1999
+
+
+def test_pause_and_crossfade_are_mutually_exclusive(tmp_path):
+    script = tmp_path / "scene.yaml"
+    script.write_text("segments: [{text: Hi, preset: a, pause_after_sec: 1, crossfade_after_sec: 1}]")
+    with pytest.raises(ValueError, match="паузу или перекрытие"):
+        track.load_script(script)

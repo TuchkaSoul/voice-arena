@@ -29,6 +29,9 @@ class Line:
     preset: str
     style: str
     pause_after_sec: float
+    trim_start_sec: float = 0
+    trim_end_sec: float = 0
+    crossfade_after_sec: float = 0
 
 
 def load_script(path: Path) -> list[Line]:
@@ -46,8 +49,10 @@ def load_script(path: Path) -> list[Line]:
 
 def _parse_line(index: int, row: object) -> Line:
     try:
-        if not isinstance(row, dict) or set(row) - {"text", "preset", "style", "pause_after_sec"}:
-            raise ValueError("ожидаются поля text, preset, style и pause_after_sec")
+        fields = {"text", "preset", "style", "pause_after_sec", "crossfade_after_sec",
+                  "trim_start_sec", "trim_end_sec"}
+        if not isinstance(row, dict) or set(row) - fields:
+            raise ValueError(f"допустимые поля: {', '.join(sorted(fields))}")
         text, preset, style = row.get("text"), row.get("preset"), row.get("style", "")
         if not isinstance(text, str) or not text.strip():
             raise ValueError("поле text должно содержать текст реплики")
@@ -55,7 +60,13 @@ def _parse_line(index: int, row: object) -> Line:
             raise ValueError("поле preset должно содержать имя пресета")
         if not isinstance(style, str):
             raise ValueError("поле style должно содержать подпись подачи")
-        return Line(text.strip(), preset, style, PAUSE.validate(row.get("pause_after_sec", PAUSE.default)))
+        overlap = PAUSE.validate(row.get("crossfade_after_sec", 0))
+        pause = PAUSE.validate(row.get("pause_after_sec", 0 if overlap else PAUSE.default))
+        if pause and overlap:
+            raise ValueError("для перехода задайте паузу или перекрытие")
+        return Line(text.strip(), preset, style, pause,
+                    PAUSE.validate(row.get("trim_start_sec", 0)),
+                    PAUSE.validate(row.get("trim_end_sec", 0)), overlap)
     except ValueError as exc:
         raise ValueError(f"segments[{index}]: {exc}") from exc
 
@@ -82,23 +93,46 @@ def assemble(lines: list[Line], files: list[Path], output: Path) -> Path:
     if not lines or len(lines) != len(files):
         raise ValueError("нужен один аудиофайл на каждую реплику")
     chunks, timeline = [], []
-    position = 0
+    position = incoming = 0
     for index, (line, path) in enumerate(zip(lines, files)):
         audio = _read_mono(path)
+        trim_start = round(line.trim_start_sec * TRACK_SR)
+        trim_end = round(line.trim_end_sec * TRACK_SR)
+        audio = audio[trim_start:len(audio) - trim_end]
+        if not len(audio):
+            raise ValueError(f"реплика {index + 1}: обрезка удаляет весь сигнал")
+        final = index == len(lines) - 1
+        outgoing = 0 if final else round(line.crossfade_after_sec * TRACK_SR)
+        pause = 0 if final else round(line.pause_after_sec * TRACK_SR)
+        if outgoing and pause:
+            raise ValueError(f"реплика {index + 1}: для перехода задайте паузу или перекрытие")
+        if incoming + outgoing >= len(audio):
+            raise ValueError(f"реплика {index + 1}: перекрытие слишком длинное")
         fade = min(round(.008 * TRACK_SR), len(audio) // 2)
         if fade:
             ramp = np.linspace(0, 1, fade, dtype=np.float32)
-            audio[:fade] *= ramp
-            audio[-fade:] *= ramp[::-1]
-        end = position + len(audio)
-        pause = round(line.pause_after_sec * TRACK_SR) if index < len(lines) - 1 else 0
+            if not incoming:
+                audio[:fade] *= ramp
+            if not outgoing:
+                audio[-fade:] *= ramp[::-1]
+        if incoming:
+            angle = np.linspace(0, np.pi / 2, incoming, dtype=np.float32)
+            chunks[-1][-incoming:] *= np.cos(angle)
+            chunks[-1][-incoming:] += audio[:incoming] * np.sin(angle)
+        start = position - incoming
+        end = start + len(audio)
         timeline.append({
             "text": line.text, "preset": line.preset, "style": line.style,
-            "start_sample": position, "end_sample": end, "pause_samples": pause,
+            "start_sample": start, "end_sample": end, "pause_samples": pause,
+            "trim_start_samples": trim_start, "trim_end_samples": trim_end,
+            "crossfade_after_samples": outgoing,
             "source": str(path), "source_sha256": sha256_file(path),
         })
-        chunks.extend((audio, np.zeros(pause, dtype=np.float32)))
+        chunks.append(audio[incoming:])
+        if pause:
+            chunks.append(np.zeros(pause, dtype=np.float32))
         position = end + pause
+        incoming = outgoing
 
     waveform = np.concatenate(chunks)
     peak = float(np.max(np.abs(waveform)))
