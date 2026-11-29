@@ -12,9 +12,12 @@ import argparse
 import sys
 from pathlib import Path
 
+import soundfile as sf
+
 from synth import channel as channel_mod
 from synth import corpus, evaluation, manifest, presets, text
 from synth.pipeline import SynthRun, channel_only
+from synth.processing import PROCESSORS, apply_effects
 
 DEFAULT_CORPUS = Path("corpus/phrases_v1.txt")
 DEFAULT_OUT = Path("runs")
@@ -69,6 +72,7 @@ def cmd_synth(args: argparse.Namespace) -> int:
         run_id=args.run,
         seed=args.seed,
         corpus=corpus_path.stem,
+        keep_source=args.keep_source,
     )
 
     print(
@@ -128,6 +132,64 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_effects(args: argparse.Namespace) -> int:
+    for name, effect in PROCESSORS.items():
+        print(f"{name:<12} {effect.description}")
+        for key, parameter in effect.parameters.items():
+            print(f"  {key}: {parameter.minimum:g}…{parameter.maximum:g}, "
+                  f"по умолчанию {parameter.default:g}")
+    return 0
+
+
+def cmd_validate_processing(args: argparse.Namespace) -> int:
+    preset = presets.load(args.preset)
+    effects = [effect.name + (" [выкл.]" if not effect.enabled else "")
+               for effect in preset.processing]
+    summary = ", ".join(effects) or "цепочка пуста"
+    print(f"{preset.name}: {summary}")
+    return 0
+
+
+def cmd_process(args: argparse.Namespace) -> int:
+    preset = presets.load(args.preset)
+    source, output = Path(args.src), Path(args.out)
+    if output.suffix.lower() != ".wav":
+        raise ValueError("выходной аудиофайл должен иметь расширение .wav")
+    if source.resolve() == output.resolve() or (output.exists() and source.samefile(output)):
+        raise ValueError("исходный и выходной файлы должны различаться")
+    audio, sr = sf.read(source, dtype="float32", always_2d=True)
+    processed = apply_effects(audio, sr, preset.processing)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    sf.write(output, processed, sr, subtype="FLOAT")
+    print(output)
+    return 0
+
+
+def cmd_diagnose(args: argparse.Namespace) -> int:
+    from synth.diagnostics import write_report
+
+    write_report(Path(args.src), Path(args.out),
+                 Path(args.compare) if args.compare else None,
+                 generation_sec=args.generation_sec)
+    print(args.out)
+    return 0
+
+
+def cmd_audit_playback(args: argparse.Namespace) -> int:
+    from synth.playback import audit
+
+    audit(Path(args.src), Path(args.processed), Path(args.out))
+    print(Path(args.out) / "playback.json")
+    return 0
+
+
+def cmd_synth_track(args: argparse.Namespace) -> int:
+    from synth.track import synthesize_track
+
+    print(synthesize_track(Path(args.script), Path(args.out), seed=args.seed))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="voice-synth", description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -149,6 +211,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--out", default=str(DEFAULT_OUT))
     s.add_argument("--seed", type=int, default=1337)
     s.add_argument("--limit", type=int, help="взять только первые N фраз (для отладки)")
+    s.add_argument("--keep-source", action="store_true", help="сохранить исходный WAV без обработки")
     s.set_defaults(func=cmd_synth)
 
     c = sub.add_parser("channel", help="прогнать готовые записи через канал (живой корпус)")
@@ -181,6 +244,36 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("presets", help="список пресетов").set_defaults(func=cmd_presets)
     sub.add_parser("channels", help="список каналов").set_defaults(func=cmd_channels)
 
+    sub.add_parser("effects", help="список эффектов и параметров").set_defaults(func=cmd_effects)
+    v = sub.add_parser("validate-processing", help="проверить цепочку эффектов в пресете")
+    v.add_argument("--preset", required=True)
+    v.set_defaults(func=cmd_validate_processing)
+
+    q = sub.add_parser("process", help="применить цепочку эффектов к готовой записи")
+    q.add_argument("--preset", required=True)
+    q.add_argument("--src", required=True)
+    q.add_argument("--out", required=True, help="путь выходного WAV")
+    q.set_defaults(func=cmd_process)
+
+    d = sub.add_parser("diagnose", help="построить отчёт по одной записи или паре")
+    d.add_argument("--src", required=True)
+    d.add_argument("--compare", help="путь обработанной записи для сравнения")
+    d.add_argument("--out", required=True, help="каталог отчёта")
+    d.add_argument("--generation-sec", type=float, help="измеренное время генерации исходника")
+    d.set_defaults(func=cmd_diagnose)
+
+    a = sub.add_parser("audit-playback", help="проверить сигнал до и после кодеков")
+    a.add_argument("--src", required=True)
+    a.add_argument("--processed", required=True)
+    a.add_argument("--out", required=True, help="новый каталог отчёта")
+    a.set_defaults(func=cmd_audit_playback)
+
+    track = sub.add_parser("synth-track", help="синтезировать один трек из реплик с разными пресетами")
+    track.add_argument("--script", required=True, help="YAML-сценарий с репликами")
+    track.add_argument("--out", required=True, help="новый каталог трека")
+    track.add_argument("--seed", type=int, default=1337)
+    track.set_defaults(func=cmd_synth_track)
+
     return p
 
 
@@ -188,8 +281,11 @@ def main() -> int:
     args = build_parser().parse_args()
     try:
         return args.func(args)
-    except (FileNotFoundError, KeyError, ValueError, NotImplementedError) as e:
+    except (FileNotFoundError, FileExistsError, KeyError, ValueError, NotImplementedError) as e:
         print(f"Ошибка: {e}", file=sys.stderr)
+        return 2
+    except sf.LibsndfileError as e:
+        print(f"Ошибка аудиофайла: {e}", file=sys.stderr)
         return 2
     except channel_mod.FfmpegMissing as e:
         print(f"Ошибка: {e}", file=sys.stderr)

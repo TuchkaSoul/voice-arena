@@ -1,0 +1,16 @@
+preset,channel,true_class,count,evaluated,correct,spoof_verdicts,whisper_word_errors,reference_words,endings_recognized,mean_generation_rtf
+f5_processed,clean,spoof,2,2,2,2,0,14,2,28.855
+f5_processed,mp3_64,spoof,2,2,2,2,1,14,1,28.855
+f5_processed,opus_24k,spoof,2,2,2,2,0,14,2,28.855
+f5_raw,clean,spoof,2,2,2,2,1,14,1,28.855
+f5_raw,mp3_64,spoof,2,2,2,2,3,14,0,28.855
+f5_raw,opus_24k,spoof,2,2,2,2,0,14,2,28.855
+live_live,clean,bonafide,2,2,0,2,5,14,0,
+live_live,mp3_64,bonafide,2,2,0,2,4,14,0,
+live_live,opus_24k,bonafide,2,2,0,2,5,14,0,
+piper_processed,clean,spoof,2,2,2,2,2,14,1,0.036
+piper_processed,mp3_64,spoof,2,2,2,2,2,14,1,0.036
+piper_processed,opus_24k,spoof,2,2,2,2,0,14,2,0.036
+piper_raw,clean,spoof,2,2,2,2,3,14,0,0.036
+piper_raw,mp3_64,spoof,2,2,2,2,2,14,1,0.036
+piper_raw,opus_24k,spoof,2,2,2,2,3,14,0,0.036

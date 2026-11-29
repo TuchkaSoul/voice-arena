@@ -1,0 +1,15 @@
+name: voice_processing_demo
+engine: piper
+engine_params:
+  model: voices/ru_RU-irina-medium.onnx
+  normalize_audio: false
+processing:
+  - type: highpass
+    params:
+      frequency: 75
+  - type: tempo
+    params:
+      rate: 1.05
+  - type: normalize
+    params:
+      lufs: -18

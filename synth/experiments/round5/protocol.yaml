@@ -1,0 +1,22 @@
+corpus: corpus/phrases_v1.txt
+utterances: [p0001, p0002]
+seed: 2207
+channels: [clean, mp3_64, opus_24k]
+presets:
+  piper: piper_irina
+  f5: f5_ru
+f5:
+  reference_sha256: ea5b62c1665d7697a2ed9b3e32dd02b8c1337340b5dc95ac01cb02269eaa4fe9
+  transcript_sha256: 11696e97f3d7315875b7277e8abcd5708520cd96f9793d117f7072fad44d55b1
+  generation: {nfe_step: 32, speed: 1.0, cfg_strength: 2.0, sway_sampling_coef: -1.0, remove_silence: false}
+processing:
+  - type: highpass
+    params: {frequency: 65}
+  - type: tempo
+    params: {rate: 1.05}
+analyzer:
+  revision: 904e1e61cb31a68162fd3030b17b63ff42e55e35
+  model_revision: c66306024a7ede0be291e9c4558b37634782dc4e
+  model_sha256: 905e330265c40a76955911ce86691fb4c8f2ed9c8085f4f046cac1383592a0ac
+  vad_sha256: f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31
+  threshold: 0.5

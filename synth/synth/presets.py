@@ -16,6 +16,8 @@ from pathlib import Path
 
 import yaml
 
+from synth.processing import Effect, parse_effects
+
 OPEN_DIR = "presets/open"
 HELD_OUT_DIR = "presets/held_out"
 PRESET_DIRS = (OPEN_DIR, HELD_OUT_DIR)
@@ -30,12 +32,20 @@ class Preset:
     notes: str = ""
     source: str = ""     # из какого файла загружен
     held_out: bool = False
+    processing: tuple[Effect, ...] = ()
 
 
 def _from_file(path: Path) -> Preset:
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    if "engine" not in data:
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise ValueError(f"{path}: некорректный YAML: {exc}") from exc
+    if not isinstance(data, dict) or "engine" not in data:
         raise ValueError(f"{path}: нет обязательного поля 'engine'")
+    try:
+        processing = parse_effects(data.get("processing", []))
+    except ValueError as exc:
+        raise ValueError(f"{path}: {exc}") from exc
     return Preset(
         name=data.get("name", path.stem),
         engine=data["engine"],
@@ -44,6 +54,7 @@ def _from_file(path: Path) -> Preset:
         notes=data.get("notes", ""),
         source=str(path),
         held_out=HELD_OUT_DIR in path.as_posix(),
+        processing=processing,
     )
 
 
