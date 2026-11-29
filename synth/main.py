@@ -175,6 +175,14 @@ def cmd_diagnose(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_audit_playback(args: argparse.Namespace) -> int:
+    from synth.playback import audit
+
+    audit(Path(args.src), Path(args.processed), Path(args.out))
+    print(Path(args.out) / "playback.json")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="voice-synth", description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -247,6 +255,12 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--generation-sec", type=float, help="измеренное время генерации исходника")
     d.set_defaults(func=cmd_diagnose)
 
+    a = sub.add_parser("audit-playback", help="проверить сигнал до и после кодеков")
+    a.add_argument("--src", required=True)
+    a.add_argument("--processed", required=True)
+    a.add_argument("--out", required=True, help="новый каталог отчёта")
+    a.set_defaults(func=cmd_audit_playback)
+
     return p
 
 
@@ -254,7 +268,7 @@ def main() -> int:
     args = build_parser().parse_args()
     try:
         return args.func(args)
-    except (FileNotFoundError, KeyError, ValueError, NotImplementedError) as e:
+    except (FileNotFoundError, FileExistsError, KeyError, ValueError, NotImplementedError) as e:
         print(f"Ошибка: {e}", file=sys.stderr)
         return 2
     except sf.LibsndfileError as e:

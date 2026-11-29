@@ -44,6 +44,11 @@ _LOUDNORM = ("-af", "loudnorm=I=-23:LRA=7:TP=-2")
 
 _COMMON = _LOUDNORM + ("-ar", str(TARGET_SR), "-ac", "1")
 
+def common_audio_args() -> tuple[str, ...]:
+    """Return the shared normalization and resampling options."""
+    return _COMMON
+
+
 CHANNELS: dict[str, Channel] = {
     "clean": Channel(
         "clean", "wav",
