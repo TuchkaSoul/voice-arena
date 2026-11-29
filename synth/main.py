@@ -183,6 +183,13 @@ def cmd_audit_playback(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_synth_track(args: argparse.Namespace) -> int:
+    from synth.track import synthesize_track
+
+    print(synthesize_track(Path(args.script), Path(args.out), seed=args.seed))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="voice-synth", description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -260,6 +267,12 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--processed", required=True)
     a.add_argument("--out", required=True, help="новый каталог отчёта")
     a.set_defaults(func=cmd_audit_playback)
+
+    track = sub.add_parser("synth-track", help="синтезировать один трек из реплик с разными пресетами")
+    track.add_argument("--script", required=True, help="YAML-сценарий с репликами")
+    track.add_argument("--out", required=True, help="новый каталог трека")
+    track.add_argument("--seed", type=int, default=1337)
+    track.set_defaults(func=cmd_synth_track)
 
     return p
 
