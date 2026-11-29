@@ -47,8 +47,17 @@ class ManifestRow:
     corpus: str = ""         # имя файла корпуса, из которого взята фраза
     engine_params: dict = field(default_factory=dict)
 
+    processing: list[dict] | None = None
+    source_path: str | None = None
+    source_sha256: str | None = None
+    processed_path: str | None = None
+    processed_sha256: str | None = None
+    generation_sec: float | None = None
+    generation_rtf: float | None = None
+
     def to_dict(self) -> dict:
-        return {"schema": SCHEMA, **asdict(self)}
+        return {"schema": SCHEMA, **{key: value for key, value in asdict(self).items()
+                                     if value is not None}}
 
 
 def sha256_file(path: Path, chunk_size: int = 1 << 20) -> str:

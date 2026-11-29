@@ -79,3 +79,18 @@ def test_cutoff_must_be_below_nyquist():
     chain = parse_effects([{"type": "lowpass", "params": {"frequency": 8000}}])
     with pytest.raises(ValueError, match=r"processing\[1\].*8000"):
         apply_effects(tone(16000), 16000, chain)
+
+
+def test_preset_compatibility_and_validation(tmp_path):
+    from synth.presets import load
+
+    directory = tmp_path / "presets" / "open"
+    directory.mkdir(parents=True)
+    path = directory / "sample.yaml"
+    path.write_text("engine: piper\n", encoding="utf-8")
+    assert load("sample", tmp_path).processing == ()
+    path.write_text("engine: piper\nprocessing: [{type: tempo, enabled: false}]\n", encoding="utf-8")
+    assert not load("sample", tmp_path).processing[0].enabled
+    path.write_text("engine: piper\nprocessing: [{type: tempo, params: {rate: 0}}]\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"sample.yaml: processing\[1\].*tempo.rate"):
+        load("sample", tmp_path)

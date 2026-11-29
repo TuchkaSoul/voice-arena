@@ -1,4 +1,4 @@
-"""Сборка: текст → нормализация → движок → канал → файл + строка манифеста.
+"""Сборка: текст → нормализация → движок → обработка голоса → канал → файл + строка манифеста.
 
 Пайплайн не знает, какой движок внутри, и не знает, каким кодеком
 жмут. Он знает только порядок ступеней. Поэтому новый движок или новый
@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from time import perf_counter
 from typing import Callable, Iterable
 
 import numpy as np
@@ -22,6 +23,7 @@ from synth import manifest, text as text_mod
 from synth.corpus import Phrase
 from synth.engines import registry
 from synth.presets import Preset
+from synth.processing import apply_effects
 
 
 class SynthRun:
@@ -45,6 +47,7 @@ class SynthRun:
         seed: int = 1337,
         label: str = manifest.LABEL_SPOOF,
         corpus: str = "",
+        keep_source: bool = False,
     ):
         self.preset = preset
         self.channels = [channels] if isinstance(channels, str) else list(channels)
@@ -53,6 +56,7 @@ class SynthRun:
         self.seed = seed
         self.label = label
         self.corpus = corpus
+        self.keep_source = keep_source or bool(preset.processing)
 
         if not self.channels:
             raise ValueError("не указан ни один канал")
@@ -104,14 +108,33 @@ class SynthRun:
                     on_item(phrase, i, len(phrases))
 
                 normalized = text_mod.normalize(phrase.text, **self.preset.text_params)
+                started = perf_counter()
                 utterance = engine.say(normalized)
+                generation_sec = perf_counter() - started
+                feed = Path(tmp) / f"{phrase.utt_id}.wav"
+                source = processed = None
+                source_hash = processed_hash = None
+                duration = utterance.duration
+                if self.keep_source:
+                    source = self.audio_dir("source") / feed.name
+                    source.parent.mkdir(parents=True, exist_ok=True)
+                    sf.write(source, utterance.audio, utterance.sr, subtype="FLOAT")
+                    source_hash = manifest.sha256_file(source)
 
-                raw = Path(tmp) / f"{phrase.utt_id}.wav"
-                sf.write(raw, utterance.audio, utterance.sr, subtype="PCM_16")
+                if any(effect.enabled for effect in self.preset.processing):
+                    audio = apply_effects(utterance.audio, utterance.sr, self.preset.processing)
+                    processed = self.audio_dir("processed") / feed.name
+                    processed.parent.mkdir(parents=True, exist_ok=True)
+                    sf.write(processed, audio, utterance.sr, subtype="FLOAT")
+                    processed_hash = manifest.sha256_file(processed)
+                    feed = processed
+                    duration = len(audio) / utterance.sr
+                else:
+                    sf.write(feed, utterance.audio, utterance.sr, subtype="PCM_16")
 
                 for name in self.channels:
                     final = channel_mod.apply(
-                        raw, self.audio_dir(name), name, phrase.utt_id
+                        feed, self.audio_dir(name), name, phrase.utt_id
                     )
                     rows[name].append(
                         manifest.ManifestRow(
@@ -125,13 +148,21 @@ class SynthRun:
                             path=final.as_posix(),
                             sr=channel_mod.TARGET_SR,
                             engine_sr=utterance.sr,
-                            duration_sec=round(utterance.duration, 3),
+                            duration_sec=round(duration, 3),
                             sha256=manifest.sha256_file(final),
                             run_id=self.run_id,
                             seed=effective_seed,
                             created_at=manifest.now_iso(),
                             corpus=self.corpus,
                             engine_params=engine_params,
+                            processing=[effect.describe() for effect in self.preset.processing],
+                            source_path=source.as_posix() if source else None,
+                            source_sha256=source_hash,
+                            processed_path=processed.as_posix() if processed else None,
+                            processed_sha256=processed_hash,
+                            generation_sec=generation_sec,
+                            generation_rtf=(generation_sec / utterance.duration
+                                            if utterance.duration else None),
                         )
                     )
 

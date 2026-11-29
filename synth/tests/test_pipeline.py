@@ -84,12 +84,13 @@ def test_same_utterance_behind_every_channel(run):
     rows = run.run(PHRASES)
 
     for i in range(len(PHRASES)):
-        tones = set()
+        tones = []
         for name in CHANNELS:
             audio, sr = sf.read(rows[name][i].path)
-            spectrum = np.abs(np.fft.rfft(audio[: 2 ** 14]))
-            tones.add(round(np.argmax(spectrum) * sr / 2 ** 14 / 10))
-        assert len(tones) == 1, f"{PHRASES[i].utt_id}: каналы несут разный звук — {tones}"
+            frame = audio[:2 ** 14]
+            spectrum = np.abs(np.fft.rfft(frame * np.hanning(len(frame))))
+            tones.append(np.argmax(spectrum) * sr / len(frame))
+        assert tones == pytest.approx([200 * (i + 1)] * len(CHANNELS), abs=5)
 
 
 @needs_ffmpeg
@@ -186,3 +187,35 @@ def test_live_m4a_file_gets_bonafide_manifest(tmp_path):
     assert rows[0].engine_sr == 22050
     assert rows[0].channel == "clean"
     assert rows[0].duration_sec == pytest.approx(1.0, abs=0.05)
+
+
+@needs_ffmpeg
+def test_processing_runs_once_before_channels_and_records_sources(run, monkeypatch):
+    from dataclasses import replace
+
+    from synth import pipeline
+    from synth.processing import parse_effects
+
+    run.preset = replace(run.preset, processing=parse_effects([{"type": "tempo"}]))
+    run.keep_source = True
+    calls = []
+
+    def process(audio, sr, effects):
+        calls.append(effects)
+        return audio[: sr // 2] * 0.5
+
+    monkeypatch.setattr(pipeline, "apply_effects", process)
+    rows = run.run(PHRASES[:1])
+    assert len(calls) == CountingEngine.calls == 1
+    first = rows["clean"][0]
+    assert first.duration_sec == 0.5
+    assert first.generation_rtf >= 0
+    assert first.processing == [{"type": "tempo", "enabled": True, "params": {"rate": 1.0}}]
+    assert manifest.sha256_file(first.source_path) == first.source_sha256
+    assert manifest.sha256_file(first.processed_path) == first.processed_sha256
+    assert sf.info(first.source_path).subtype == sf.info(first.processed_path).subtype == "FLOAT"
+    assert sf.info(first.source_path).frames == 22050
+    assert sf.info(first.processed_path).frames == 11025
+    for name in CHANNELS:
+        assert rows[name][0].processed_sha256 == first.processed_sha256
+    assert manifest.read(run.manifest_path("clean"))[0]["processing"] == first.processing
