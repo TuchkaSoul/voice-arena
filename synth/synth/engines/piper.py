@@ -9,6 +9,7 @@ VITS в ONNX: работает на CPU быстрее реального вре
 from __future__ import annotations
 
 from pathlib import Path
+from numbers import Real
 
 import numpy as np
 
@@ -43,6 +44,10 @@ class PiperEngine(SynthEngine):
     def __init__(self, params: dict):
         super().__init__(params)
         self._voice = None
+        pause = self.params.get("sentence_pause_sec", 0)
+        if isinstance(pause, bool) or not isinstance(pause, Real) or not 0 <= pause <= 2:
+            raise ValueError("Piper: sentence_pause_sec должен быть числом от 0 до 2")
+        self.sentence_pause_sec = float(pause)
 
     def load(self) -> None:
         try:
@@ -79,7 +84,9 @@ class PiperEngine(SynthEngine):
         self.ensure_loaded()
 
         if not hasattr(self._voice, "synthesize"):  # pragma: no cover
-            # совсем старый API: один поток int16-байтов
+            # Старый API отдаёт поток байтов без границ предложений.
+            if self.sentence_pause_sec:
+                raise ValueError("Piper: sentence_pause_sec требует API с чанками предложений")
             pcm = b"".join(self._voice.synthesize_stream_raw(text))
             audio = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
             return Utterance(audio=audio, sr=int(self._voice.config.sample_rate))
@@ -95,9 +102,11 @@ class PiperEngine(SynthEngine):
         sr: int | None = None
         for chunk in stream:
             audio, chunk_sr = _chunk_to_float(chunk)
-            parts.append(audio)
             if sr is None:
                 sr = chunk_sr
+            elif self.sentence_pause_sec:
+                parts.append(np.zeros(round(sr * self.sentence_pause_sec), dtype=np.float32))
+            parts.append(audio)
 
         if not parts or sr is None:
             raise RuntimeError(f"piper вернул пустой звук для текста: {text!r}")
