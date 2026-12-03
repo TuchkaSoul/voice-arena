@@ -1,0 +1,30 @@
+{"file": "audio/piper/raw/clean/p0001.wav", "transcript": "Здравствуйте, это проверка системы синтеза речи.", "word_errors": 0, "reference_words": 6, "ending_recognized": true}
+{"file": "audio/piper/raw/mp3_64/p0001.mp3", "transcript": "Здравствуйте, это проверка системы синтеза речи.", "word_errors": 0, "reference_words": 6, "ending_recognized": true}
+{"file": "audio/piper/raw/opus_24k/p0001.ogg", "transcript": "Здравствуйте, это проверка системы синтеза речи.", "word_errors": 0, "reference_words": 6, "ending_recognized": true}
+{"file": "audio/piper/processed/clean/p0001.wav", "transcript": "Здравствуйте, это проверка системы синтеза речи.", "word_errors": 0, "reference_words": 6, "ending_recognized": true}
+{"file": "audio/piper/processed/mp3_64/p0001.mp3", "transcript": "Здравствуйте, это проверка системы синтеза речи.", "word_errors": 0, "reference_words": 6, "ending_recognized": true}
+{"file": "audio/piper/processed/opus_24k/p0001.ogg", "transcript": "Здравствуйте, это проверка системы синтеза речи.", "word_errors": 0, "reference_words": 6, "ending_recognized": true}
+{"file": "audio/piper/raw/clean/p0002.wav", "transcript": "Сегодня на улице плюс 18 градусов ветер слабый.", "word_errors": 0, "reference_words": 8, "ending_recognized": true}
+{"file": "audio/piper/raw/mp3_64/p0002.mp3", "transcript": "Сегодня на улице плюс 18 градусов ветер слабый.", "word_errors": 0, "reference_words": 8, "ending_recognized": true}
+{"file": "audio/piper/raw/opus_24k/p0002.ogg", "transcript": "Сегодня на улице плюс 18 градусов ветер слабый.", "word_errors": 0, "reference_words": 8, "ending_recognized": true}
+{"file": "audio/piper/processed/clean/p0002.wav", "transcript": "Сегодня на улице плюс 18 градусов ветер слабый.", "word_errors": 0, "reference_words": 8, "ending_recognized": true}
+{"file": "audio/piper/processed/mp3_64/p0002.mp3", "transcript": "Сегодня на улице плюс 18 градусов ветер слабый.", "word_errors": 0, "reference_words": 8, "ending_recognized": true}
+{"file": "audio/piper/processed/opus_24k/p0002.ogg", "transcript": "Сегодня на улице плюс 18 градусов ветер слабый.", "word_errors": 0, "reference_words": 8, "ending_recognized": true}
+{"file": "audio/f5/raw/clean/p0001.wav", "transcript": "Здравствуйте, это проверка системы синтеза речи.", "word_errors": 0, "reference_words": 6, "ending_recognized": true}
+{"file": "audio/f5/raw/mp3_64/p0001.mp3", "transcript": "Здравствуйте, это проверка системы синтеза речи.", "word_errors": 0, "reference_words": 6, "ending_recognized": true}
+{"file": "audio/f5/raw/opus_24k/p0001.ogg", "transcript": "Здравствуйте, это проверка системы синтезоречек.", "word_errors": 2, "reference_words": 6, "ending_recognized": false}
+{"file": "audio/f5/processed/clean/p0001.wav", "transcript": "Здравствуйте, это проверка системы синтеза речи.", "word_errors": 0, "reference_words": 6, "ending_recognized": true}
+{"file": "audio/f5/processed/mp3_64/p0001.mp3", "transcript": "Здравствуйте, это проверка системы синтеза речи.", "word_errors": 0, "reference_words": 6, "ending_recognized": true}
+{"file": "audio/f5/processed/opus_24k/p0001.ogg", "transcript": "Здравствуйте, это проверка системы синтеза речи.", "word_errors": 0, "reference_words": 6, "ending_recognized": true}
+{"file": "audio/f5/raw/clean/p0002.wav", "transcript": "Сегодня на улице плюс 18 градусов, ветер слаб.", "word_errors": 1, "reference_words": 8, "ending_recognized": false}
+{"file": "audio/f5/raw/mp3_64/p0002.mp3", "transcript": "Сегодня на улице плюс 18 градусов, ветер слаб.", "word_errors": 1, "reference_words": 8, "ending_recognized": false}
+{"file": "audio/f5/raw/opus_24k/p0002.ogg", "transcript": "Сегодня на улице плюс 18 градусов, ветер слабый.", "word_errors": 0, "reference_words": 8, "ending_recognized": true}
+{"file": "audio/f5/processed/clean/p0002.wav", "transcript": "Сегодня на улице плюс 18 градусов, ветер слабый.", "word_errors": 0, "reference_words": 8, "ending_recognized": true}
+{"file": "audio/f5/processed/mp3_64/p0002.mp3", "transcript": "Сегодня на улице плюс 18 градусов ветер слаб.", "word_errors": 1, "reference_words": 8, "ending_recognized": false}
+{"file": "audio/f5/processed/opus_24k/p0002.ogg", "transcript": "Сегодня на улице плюс 18 градусов, ветер слабый.", "word_errors": 0, "reference_words": 8, "ending_recognized": true}
+{"file": "audio/live/live/clean/p0001.wav", "transcript": "Здравствуйте, это Проверка Сема Синтеза Речи.", "word_errors": 1, "reference_words": 6, "ending_recognized": true}
+{"file": "audio/live/live/mp3_64/p0001.mp3", "transcript": "Здравствуйте, это Проверка Сема Синтеза Речи.", "word_errors": 1, "reference_words": 6, "ending_recognized": true}
+{"file": "audio/live/live/opus_24k/p0001.ogg", "transcript": "Здравствуйте, это приверка системы синтезаречи.", "word_errors": 3, "reference_words": 6, "ending_recognized": false}
+{"file": "audio/live/live/clean/p0002.wav", "transcript": "Сегодня на улице плюс 18 градусов ветер славый.", "word_errors": 1, "reference_words": 8, "ending_recognized": false}
+{"file": "audio/live/live/mp3_64/p0002.mp3", "transcript": "Сегодня на улице плюс 18 градусов ветер славый", "word_errors": 1, "reference_words": 8, "ending_recognized": false}
+{"file": "audio/live/live/opus_24k/p0002.ogg", "transcript": "Сегодня на улицу плюс 18 градусов ветер славый.", "word_errors": 2, "reference_words": 8, "ending_recognized": false}

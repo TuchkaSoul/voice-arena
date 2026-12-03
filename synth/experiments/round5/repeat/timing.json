@@ -1,0 +1,34 @@
+{
+  "piper": [
+    {
+      "utt_id": "p0001",
+      "generation_sec": 0.20202667199919233,
+      "duration_sec": 3.622312925170068,
+      "generation_rtf": 0.055772838010594336,
+      "processing_sec": 0.1035997339986352
+    },
+    {
+      "utt_id": "p0002",
+      "generation_sec": 0.18801707800048462,
+      "duration_sec": 4.179591836734694,
+      "generation_rtf": 0.044984554795037816,
+      "processing_sec": 0.09194416299942532
+    }
+  ],
+  "f5": [
+    {
+      "utt_id": "p0001",
+      "generation_sec": 73.15151400100149,
+      "duration_sec": 2.3786666666666667,
+      "generation_rtf": 30.75315891297708,
+      "processing_sec": 0.09086498899887374
+    },
+    {
+      "utt_id": "p0002",
+      "generation_sec": 74.15118020599948,
+      "duration_sec": 2.8693333333333335,
+      "generation_rtf": 25.84265109409833,
+      "processing_sec": 0.0969284750008228
+    }
+  ]
+}
