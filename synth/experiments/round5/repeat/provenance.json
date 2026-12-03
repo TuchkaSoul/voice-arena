@@ -1,0 +1,31 @@
+{
+  "synth_revision": "9be00d2b712d3e7297605aa6df0e69d2b52c7c57",
+  "analyzer_revision": "904e1e61cb31a68162fd3030b17b63ff42e55e35",
+  "device": "cpu",
+  "ffmpeg": "ffmpeg version n9.1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "packages": {
+    "piper-tts": "1.8.0",
+    "f5-tts": "1.1.22",
+    "torch": "2.8.0+cpu",
+    "torchaudio": "2.8.0+cpu",
+    "transformers": "4.57.6",
+    "onnxruntime": "1.32.0",
+    "faster-whisper": "1.2.1",
+    "numpy": "2.5.5",
+    "soundfile": "0.14.0"
+  },
+  "sha256": {
+    "protocol": "03e25790f41abfd5b4879ac65d772ac525db7241b9147408d82a50dcba70ab8e",
+    "corpus": "2e047a4724d104225413a135495b342ab95a7ffc6ffe6b77e5a034a2832a9279",
+    "piper_onnx": "8ff38212d23da300bbe3705c645e6e5b9475f0bfde01558eb17813e22acaaaaa",
+    "piper_config": "c2ec28bb38e2b59e93b959b3e40348c1afebbd272f30fed5d41205d08e98a9d7",
+    "f5_weights": "376c29a569c691375a4cd19b8254497204fcd2127ca7168b12cb2b78fa8f54e3",
+    "f5_vocab": "2a05f992e00af9b0bd3800a8d23e78d520dbd705284ed2eedb5f4bd29398fa3c",
+    "vocos_weights": "97ec976ad1fd67a33ab2682d29c0ac7df85234fae875aefcc5fb215681a91b2a",
+    "reference": "ea5b62c1665d7697a2ed9b3e32dd02b8c1337340b5dc95ac01cb02269eaa4fe9",
+    "reference_transcript": "11696e97f3d7315875b7277e8abcd5708520cd96f9793d117f7072fad44d55b1",
+    "wav2vec2_weights": "905e330265c40a76955911ce86691fb4c8f2ed9c8085f4f046cac1383592a0ac",
+    "silero_vad": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+    "whisper_weights": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9"
+  }
+}
