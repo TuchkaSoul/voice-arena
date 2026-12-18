@@ -1,9 +1,12 @@
 services:
   analyzer:
-    build: .
+    build:
+      context: .
+      target: runtime
     volumes:
       - ./audio:/app/audio
       - ./models:/app/models
+      - ./results:/app/results
     deploy:
       resources:
         reservations:
@@ -11,3 +14,9 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+
+  tests:
+    profiles: ["test"]
+    build:
+      context: .
+      target: test

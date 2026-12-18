@@ -27,14 +27,16 @@ def collect(model_path: Path, vad_path: Path) -> dict:
     source = Path(__file__).resolve().parent
     code = sorted((source / "analyzer").glob("*.py"))
     code += [source / name for name in ("main.py", "report.py", "provenance.py")]
-    model_files = sorted(
-        p for p in model_path.iterdir()
-        if p.is_file() and p.suffix in (".json", ".safetensors", ".bin", ".pt", ".pth")
-    )
+    model_files = []
+    if model_path.is_dir():
+        model_files = sorted(
+            p for p in model_path.iterdir()
+            if p.is_file() and p.suffix in (".json", ".safetensors", ".bin", ".pt", ".pth")
+        )
     versions = {}
     for name in (
         "torch", "transformers", "safetensors", "numpy",
-        "onnxruntime", "onnxruntime-gpu", "librosa", "soundfile", "soxr",
+        "onnxruntime", "onnxruntime-gpu", "soundfile", "soxr",
     ):
         try:
             versions[name] = metadata.version(name)
@@ -49,7 +51,7 @@ def collect(model_path: Path, vad_path: Path) -> dict:
         "versions": versions,
         "source_files": [fingerprint(p) for p in code],
         "model_files": [fingerprint(p) for p in model_files],
-        "vad": fingerprint(vad_path),
+        "vad": fingerprint(vad_path) if vad_path.is_file() else None,
     }
 
 

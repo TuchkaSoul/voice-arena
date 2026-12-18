@@ -1,4 +1,4 @@
-FROM nvidia/cuda:11.8.0-cudnn8-runtime-ubuntu22.04
+FROM nvidia/cuda:11.8.0-cudnn8-runtime-ubuntu22.04 AS base
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV PYTHONUNBUFFERED=1
@@ -18,5 +18,13 @@ COPY requirements.txt .
 RUN python -m pip install --no-cache-dir --upgrade pip && \
     python -m pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+FROM base AS runtime
+COPY analyzer ./analyzer
+COPY main.py report.py provenance.py ./
 ENTRYPOINT ["python", "main.py"]
+
+FROM base AS test
+COPY requirements-dev.txt .
+RUN python -m pip install --no-cache-dir -r requirements-dev.txt
+COPY . .
+ENTRYPOINT ["python", "-m", "pytest"]

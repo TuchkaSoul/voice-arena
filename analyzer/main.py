@@ -5,11 +5,10 @@ import argparse
 import json
 from pathlib import Path
 
+from analyzer.constants import AUDIO_EXTENSIONS as AUDIO_EXTS
 from analyzer.pipeline import Analyzer
 from report import print_header, format_row, print_footer
 from provenance import collect as collect_provenance, sha256_file
-
-AUDIO_EXTS = {".wav", ".flac", ".mp3", ".ogg", ".m4a", ".opus", ".aac", ".wma"}
 
 
 def parse_args() -> argparse.Namespace:
@@ -124,7 +123,8 @@ def main() -> int:
         return 2
 
     if not files:
-        print(f"No audio files found in '{args.audio_dir}'.", file=sys.stderr)
+        source = "manifests" if args.manifest else f"'{args.audio_dir}'"
+        print(f"No audio files found in {source}.", file=sys.stderr)
         return 0
 
     try:
@@ -138,12 +138,12 @@ def main() -> int:
         run_metadata = None
         if args.jsonl:
             run_metadata = collect_provenance(Path(args.model_path), Path(args.vad_path))
-            model = analyzer.ast_w2v2.model
+            model = analyzer.detector.model
             run_metadata.update({
                 "threshold": args.threshold,
                 "device": str(analyzer.device),
                 "model_dtype": str(model.dtype),
-                "spoof_idx": analyzer.ast_w2v2.spoof_idx,
+                "spoof_idx": analyzer.detector.spoof_idx,
                 "attention_implementation": getattr(model.config, "_attn_implementation", None),
                 "id2label": model.config.id2label,
             })

@@ -1,15 +1,22 @@
 """Console reporting formatter for Voice Liveness Analyzer."""
+import os
+import sys
 from pathlib import Path
+
+_COLOR_ENABLED = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
+
+
+def _ansi(code: str) -> str:
+    return code if _COLOR_ENABLED else ""
 
 
 class C:
-    RESET = "\033[0m"
-    BOLD = "\033[1m"
-    DIM = "\033[2m"
-    RED = "\033[31m"
-    GREEN = "\033[32m"
-    YELLOW = "\033[33m"
-    CYAN = "\033[36m"
+    RESET = _ansi("\033[0m")
+    BOLD = _ansi("\033[1m")
+    DIM = _ansi("\033[2m")
+    RED = _ansi("\033[31m")
+    GREEN = _ansi("\033[32m")
+    CYAN = _ansi("\033[36m")
 
 
 # Ширина колонок таблицы

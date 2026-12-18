@@ -5,9 +5,11 @@ import onnxruntime as ort
 import soundfile as sf
 import soxr
 
+from analyzer.constants import SAMPLE_RATE
+
 ort.set_default_logger_severity(3)
 
-SR = 16000
+SR = SAMPLE_RATE
 VAD_WINDOW = 512
 VAD_CONTEXT = 64
 

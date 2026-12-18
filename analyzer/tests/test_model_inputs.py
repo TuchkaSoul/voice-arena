@@ -13,7 +13,7 @@ def test_audio_matches_model_dtype_and_mask_remains_integer(dtype):
         def __call__(self, input_values, attention_mask):
             assert input_values.dtype == self.dtype
             assert attention_mask.dtype == torch.int64
-            return SimpleNamespace(logits=torch.tensor([[0.0, 1.0], [1.0, 0.0]], dtype=self.dtype))
+            return SimpleNamespace(logits=torch.tensor([[0.0, 1.0], [1.0, 0.0]], dtype=torch.float32))
 
     def processor(chunks, **kwargs):
         assert len(chunks) == 2
@@ -31,6 +31,6 @@ def test_audio_matches_model_dtype_and_mask_remains_integer(dtype):
     detector.processor = processor
     detector.spoof_idx = 1
 
-    probs = torch.nn.functional.softmax(torch.tensor([[0.0, 1.0], [1.0, 0.0]], dtype=dtype), dim=-1)[:, 1].tolist()
+    probs = torch.nn.functional.softmax(torch.tensor([[0.0, 1.0], [1.0, 0.0]], dtype=torch.float32), dim=-1)[:, 1].tolist()
     expected = float(np.average(probs, weights=[SR * 5, SR // 2]))
     assert detector.predict(np.zeros(SR * 5 + SR // 2, dtype=np.float32)) == pytest.approx(expected, abs=0.001)

@@ -1,0 +1,69 @@
+"""Правила объединения оценок Wav2Vec2 и DSP в итоговый вердикт."""
+from __future__ import annotations
+
+LOSSY_EXTS = frozenset({".ogg", ".opus"})
+
+ML_ABSOLUTE_THRESHOLD = 0.985
+F5_ML_THRESHOLD = 0.97
+F5_ROLLOFF_MAX_HZ = 2200.0
+F5_VARIANCE_MIN = 3800.0
+
+ROLLOFF_MIN_HZ = 1400.0
+UBR_MIN = 0.04
+UBR_MODEL_MIN = 0.25
+
+FLATNESS_SHIELD_MIN = 0.30
+FLATNESS_SHIELD_MAX = 0.48
+IQR_FLATNESS_MIN = 0.08
+FORMANT_FLATNESS_MIN = 0.02
+FORMANT_FLATNESS_MAX = 0.65
+
+FLATNESS_SMOOTH_MIN = 0.55
+FLATNESS_ARTIFACT_MAX = 0.20
+
+FORCED_SPOOF_SCORE = 0.99
+DEGRADED_SPOOF_SCORE = 0.95
+SHIELD_MARGIN = 0.1
+
+
+def decide(
+    dsp: dict[str, float],
+    model_score: float,
+    ext: str,
+    threshold: float,
+) -> tuple[float, str]:
+    flatness = dsp["flatness"]
+    rolloff = dsp["rolloff"]
+    spec_var = dsp["spec_var"]
+    iqr_flat = dsp["iqr_flat"]
+    formant_flat = dsp["formant_flat"]
+    ubr = dsp["upper_band_ratio"]
+    lossy_compressed = ext in LOSSY_EXTS
+
+    if model_score >= ML_ABSOLUTE_THRESHOLD:
+        return model_score, "Абсолютный приоритет ML"
+
+    if rolloff < ROLLOFF_MIN_HZ or (ubr < UBR_MIN and model_score > UBR_MODEL_MIN):
+        return max(model_score, DEGRADED_SPOOF_SCORE), "Деградация среза/формант"
+
+    if FLATNESS_SHIELD_MIN <= flatness <= FLATNESS_SHIELD_MAX:
+        vocal_tract_alive = (
+            iqr_flat >= IQR_FLATNESS_MIN
+            and FORMANT_FLATNESS_MIN <= formant_flat <= FORMANT_FLATNESS_MAX
+        )
+        shield_allowed = vocal_tract_alive and not lossy_compressed
+        is_f5_anomaly = rolloff < F5_ROLLOFF_MAX_HZ and spec_var > F5_VARIANCE_MIN
+
+        if model_score > F5_ML_THRESHOLD and is_f5_anomaly:
+            return model_score, "Приоритет ML (F5-синтез)"
+        if not shield_allowed and model_score >= threshold:
+            return model_score, "Лазейка .ogg/ВЧ закрыта"
+        return max(0.0, min(model_score, threshold - SHIELD_MARGIN)), "Физика микрофона (Щит ВЧ)"
+
+    if flatness > FLATNESS_SMOOTH_MIN:
+        return FORCED_SPOOF_SCORE, "Аномалия ВЧ (Сглаживание)"
+
+    if flatness < FLATNESS_ARTIFACT_MAX:
+        return FORCED_SPOOF_SCORE, "Аномалия ВЧ (Артефакты)"
+
+    return model_score, "Базовый ML-анализ"
