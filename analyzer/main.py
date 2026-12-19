@@ -39,7 +39,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--manifest", nargs="+",
-        help="взять только файлы из указанных манифестов",
+        help="взять файлы из манифестов и проверить sha256, если он указан",
     )
     parser.add_argument(
         "--manifest-root", default=".",
@@ -92,7 +92,7 @@ def collect_manifest_files(paths: list[str], root: str) -> list[str]:
     seen = set()
     for name in paths:
         with open(name, encoding="utf-8") as f:
-            for line in f:
+            for number, line in enumerate(f, 1):
                 if not line.strip():
                     continue
                 row = json.loads(line)
@@ -104,6 +104,14 @@ def collect_manifest_files(paths: list[str], root: str) -> list[str]:
                     raise ValueError(f"файл повторяется в манифестах: {path}")
                 if not path.is_file():
                     raise FileNotFoundError(path)
+                if "sha256" in row:
+                    expected = row["sha256"]
+                    actual = sha256_file(path)
+                    if not isinstance(expected, str) or expected.lower() != actual:
+                        raise ValueError(
+                            f"{name}:{number}: SHA-256 не совпадает для {path} "
+                            f"(в манифесте {expected!r}, у файла {actual})"
+                        )
                 seen.add(path)
                 files.append(str(path))
     return files

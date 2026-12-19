@@ -120,6 +120,33 @@ def test_collect_manifest_files_resolves_relative_and_absolute(tmp_path):
     assert files == [str(file_a.resolve()), str(file_b.resolve())]
 
 
+def test_manifest_accepts_matching_sha256(tmp_path):
+    audio = tmp_path / "clip.wav"
+    audio.write_bytes(b"original")
+    manifest = tmp_path / "inputs.jsonl"
+    row = {"path": audio.name, "sha256": sha256_file(audio).upper()}
+    manifest.write_text(json.dumps(row), encoding="utf-8")
+
+    assert main.collect_manifest_files([str(manifest)], str(tmp_path)) == [str(audio.resolve())]
+
+
+@pytest.mark.parametrize("expected", [hashlib.sha256(b"original").hexdigest(), None, ""])
+def test_manifest_rejects_wrong_sha256_before_loading_model(tmp_path, monkeypatch, capsys, expected):
+    audio = tmp_path / "clip.wav"
+    audio.write_bytes(b"replaced")
+    manifest = tmp_path / "inputs.jsonl"
+    row = {"path": audio.name, "sha256": expected}
+    manifest.write_text("\n" + json.dumps(row), encoding="utf-8")
+    args = make_args(manifest=[str(manifest)], manifest_root=str(tmp_path))
+    monkeypatch.setattr(main, "parse_args", lambda: args)
+    monkeypatch.setattr(main, "Analyzer", FakeAnalyzer)
+
+    assert main.main() == 2
+    assert not FakeAnalyzer.instances
+    error = capsys.readouterr().err
+    assert "inputs.jsonl:2" in error and "SHA-256" in error and "clip.wav" in error
+
+
 def test_collect_manifest_files_rejects_duplicates_and_missing(tmp_path):
     file_a = tmp_path / "a.wav"
     file_a.write_bytes(b"a")
