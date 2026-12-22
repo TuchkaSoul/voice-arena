@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from analyzer.constants import AUDIO_EXTENSIONS as AUDIO_EXTS
+from analyzer.models import GENDER_MODEL_ID
 from analyzer.pipeline import Analyzer
 from report import print_header, format_row, print_footer
 from provenance import collect as collect_provenance, sha256_file
@@ -65,6 +66,16 @@ def parse_args() -> argparse.Namespace:
         "--model-id",
         default="garystafford/wav2vec2-deepfake-voice-detector",
         help="HuggingFace model id (used if local dir is missing)",
+    )
+    parser.add_argument(
+        "--gender-model-path",
+        default="models/wav2vec2-gender-classifier",
+        help="Local directory for the speaker gender classifier",
+    )
+    parser.add_argument(
+        "--gender-model-id",
+        default=GENDER_MODEL_ID,
+        help="HuggingFace gender model id (used if local dir is missing)",
     )
     return parser.parse_args()
 
@@ -132,13 +143,20 @@ def main() -> int:
             vad_path=args.vad_path,
             model_path=args.model_path,
             model_id=args.model_id,
+            gender_model_path=args.gender_model_path,
+            gender_model_id=args.gender_model_id,
             device=args.device,
         )
 
         run_metadata = None
         if args.jsonl:
-            run_metadata = collect_provenance(Path(args.model_path), Path(args.vad_path))
+            run_metadata = collect_provenance(
+                Path(args.model_path),
+                Path(args.vad_path),
+                Path(args.gender_model_path),
+            )
             model = analyzer.detector.model
+            gender_model = analyzer.gender.model
             run_metadata.update({
                 "threshold": args.threshold,
                 "device": str(analyzer.device),
@@ -146,6 +164,10 @@ def main() -> int:
                 "spoof_idx": analyzer.detector.spoof_idx,
                 "attention_implementation": getattr(model.config, "_attn_implementation", None),
                 "id2label": model.config.id2label,
+                "gender_model_path": args.gender_model_path,
+                "gender_model_id": args.gender_model_id,
+                "gender_model_dtype": str(gender_model.dtype),
+                "gender_id2label": gender_model.config.id2label,
             })
 
         print(f"[*] Inference device: {str(analyzer.device).upper()}", file=sys.stderr)

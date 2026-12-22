@@ -22,6 +22,8 @@ def make_args(**overrides):
         "vad_path": "models/silero_vad.onnx",
         "model_path": "models/wav2vec2-deepfake-voice-detector",
         "model_id": "garystafford/wav2vec2-deepfake-voice-detector",
+        "gender_model_path": "models/wav2vec2-gender-classifier",
+        "gender_model_id": "empiriolabsai/speaker-gender",
     }
     values.update(overrides)
     return SimpleNamespace(**values)
@@ -39,6 +41,8 @@ def test_parse_args_defaults(monkeypatch):
     assert args.manifest is None
     assert args.manifest_root == "."
     assert args.device == "auto"
+    assert args.gender_model_path == "models/wav2vec2-gender-classifier"
+    assert args.gender_model_id == "empiriolabsai/speaker-gender"
 
 
 def test_parse_args_reads_options(monkeypatch):
@@ -66,6 +70,10 @@ def test_parse_args_reads_options(monkeypatch):
             "m",
             "--model-id",
             "id",
+            "--gender-model-path",
+            "gm",
+            "--gender-model-id",
+            "gid",
         ],
     )
 
@@ -81,6 +89,8 @@ def test_parse_args_reads_options(monkeypatch):
     assert args.vad_path == "v.onnx"
     assert args.model_path == "m"
     assert args.model_id == "id"
+    assert args.gender_model_path == "gm"
+    assert args.gender_model_id == "gid"
 
 
 def test_collect_files_non_recursive_and_recursive(tmp_path):
@@ -154,6 +164,16 @@ class FakeDetector:
         self.spoof_idx = 1
 
 
+class FakeGenderModel:
+    dtype = "torch.float32"
+    config = SimpleNamespace(id2label={"0": "female", "1": "male"})
+
+
+class FakeGenderClassifier:
+    def __init__(self):
+        self.model = FakeGenderModel()
+
+
 class FakeAnalyzer:
     instances = []
 
@@ -161,6 +181,7 @@ class FakeAnalyzer:
         self.kwargs = kwargs
         self.device = "cpu"
         self.detector = FakeDetector()
+        self.gender = FakeGenderClassifier()
         self.analyzed = []
         FakeAnalyzer.instances.append(self)
 
@@ -174,9 +195,13 @@ class FakeAnalyzer:
             "num_segments": 1,
             "spoof_score": 0.2,
             "verdict": "bonafide",
-            "dsp_reason": "Базовый ML-анализ",
+            "dsp_reason": "ML: базовая оценка",
             "latency_ms": 1.0,
             "model_score": 0.2,
+            "predicted_gender": "female",
+            "gender_confidence": 0.9,
+            "gender_female_probability": 0.9,
+            "gender_male_probability": 0.1,
             "flatness": 0.5,
             "rolloff_hz": 3000.0,
             "spectrum_variance": 2500.0,
@@ -258,6 +283,7 @@ def test_main_analyzes_files_without_jsonl(tmp_path, monkeypatch, capsys):
     assert code == 0
     assert "good.wav" in captured.out
     assert "ЖИВОЙ" in captured.out
+    assert "ЖЕН" in captured.out
     assert "ИТОГО: 1" in captured.out
     assert "Inference device: CPU" in captured.err
     assert "Found 1 file(s)" in captured.err
@@ -267,6 +293,8 @@ def test_main_analyzes_files_without_jsonl(tmp_path, monkeypatch, capsys):
         "vad_path": "models/silero_vad.onnx",
         "model_path": "models/wav2vec2-deepfake-voice-detector",
         "model_id": "garystafford/wav2vec2-deepfake-voice-detector",
+        "gender_model_path": "models/wav2vec2-gender-classifier",
+        "gender_model_id": "empiriolabsai/speaker-gender",
         "device": "auto",
     }
     assert instance.analyzed == [(str(good), 0.6)]
@@ -308,8 +336,8 @@ def test_main_records_errors_and_writes_jsonl_and_metadata(tmp_path, monkeypatch
     output = tmp_path / "results" / "analysis.jsonl"
     provenance_calls = []
 
-    def fake_collect(model_path, vad_path):
-        provenance_calls.append((model_path, vad_path))
+    def fake_collect(model_path, vad_path, gender_model_path=None):
+        provenance_calls.append((model_path, vad_path, gender_model_path))
         return {"schema": "test-provenance"}
 
     monkeypatch.setattr(
@@ -321,6 +349,7 @@ def test_main_records_errors_and_writes_jsonl_and_metadata(tmp_path, monkeypatch
             threshold=0.7,
             vad_path="vad.onnx",
             model_path="model-dir",
+            gender_model_path="gender-model-dir",
         ),
     )
     monkeypatch.setattr(main, "Analyzer", FakeAnalyzer)
@@ -332,7 +361,7 @@ def test_main_records_errors_and_writes_jsonl_and_metadata(tmp_path, monkeypatch
     assert code == 0
     assert "Error analyzing" in captured.out
     assert "Run metadata:" in captured.err
-    assert provenance_calls == [(Path("model-dir"), Path("vad.onnx"))]
+    assert provenance_calls == [(Path("model-dir"), Path("vad.onnx"), Path("gender-model-dir"))]
 
     rows = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
     assert len(rows) == 2
@@ -356,6 +385,10 @@ def test_main_records_errors_and_writes_jsonl_and_metadata(tmp_path, monkeypatch
     assert metadata["spoof_idx"] == 1
     assert metadata["attention_implementation"] == "eager"
     assert metadata["id2label"] == {"0": "real", "1": "fake"}
+    assert metadata["gender_model_path"] == "gender-model-dir"
+    assert metadata["gender_model_id"] == "empiriolabsai/speaker-gender"
+    assert metadata["gender_model_dtype"] == "torch.float32"
+    assert metadata["gender_id2label"] == {"0": "female", "1": "male"}
     assert metadata["results_sha256"] == sha256_file(output)
     assert metadata["files"] == 2
     assert metadata["errors"] == 1

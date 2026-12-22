@@ -20,7 +20,9 @@ def make_result(**overrides):
         "rolloff_hz": 3000.0,
         "upper_band_ratio": 0.1,
         "latency_ms": 12.0,
-        "dsp_reason": "Базовый ML-анализ",
+        "dsp_reason": "ML: базовая оценка",
+        "predicted_gender": "female",
+        "gender_confidence": 0.91,
     }
     values.update(overrides)
     return values
@@ -37,21 +39,62 @@ def test_format_row_bonafide_and_spoof():
     bonafide = strip_ansi(report.format_row(make_result()))
     spoof = strip_ansi(
         report.format_row(
-            make_result(verdict="spoof", spoof_score=0.8, dsp_reason="Аномалия ВЧ")
+            make_result(verdict="spoof", spoof_score=0.8, dsp_reason="DSP: flatness < 0.20 — шум ВЧ")
         )
     )
 
     assert "voice.wav" in bonafide
     assert "ЖИВОЙ" in bonafide
     assert "80.0%" in bonafide
+    assert "ЖЕН 91%" in bonafide
     assert "0.20" in bonafide
     assert "3000 Hz" in bonafide
     assert "12 ms" in bonafide
-    assert "Базовый ML-анализ" in bonafide
+    assert "ML: базовая оценка" in bonafide
 
     assert "СИНТЕЗ" in spoof
     assert "80.0%" in spoof
-    assert "Аномалия ВЧ" in spoof
+    assert "DSP: flatness < 0.20 — шум ВЧ" in spoof
+
+
+def test_format_row_gender_variants():
+    male = strip_ansi(
+        report.format_row(make_result(predicted_gender="male", gender_confidence=0.88))
+    )
+    unknown = strip_ansi(report.format_row(make_result(predicted_gender="unknown", gender_confidence=0.0)))
+
+    assert "МУЖ 88%" in male
+    assert "ЖЕН" not in male
+    assert "?" in unknown
+
+
+def test_format_row_uses_distinct_colors(monkeypatch):
+    monkeypatch.setattr(report.C, "RESET", "\033[0m")
+    monkeypatch.setattr(report.C, "BOLD", "\033[1m")
+    monkeypatch.setattr(report.C, "DIM", "\033[2m")
+    monkeypatch.setattr(report.C, "RED", "\033[31m")
+    monkeypatch.setattr(report.C, "GREEN", "\033[32m")
+    monkeypatch.setattr(report.C, "YELLOW", "\033[33m")
+    monkeypatch.setattr(report.C, "BLUE", "\033[34m")
+    monkeypatch.setattr(report.C, "MAGENTA", "\033[35m")
+    monkeypatch.setattr(report.C, "CYAN", "\033[36m")
+
+    female_row = report.format_row(
+        make_result(
+            gender_confidence=0.96,
+            verdict="spoof",
+            spoof_score=0.8,
+        )
+    )
+    male_row = report.format_row(
+        make_result(predicted_gender="male", gender_confidence=0.96)
+    )
+
+    assert "\033[35m" in female_row and "ЖЕН 96%" in female_row
+    assert "\033[34m" in male_row and "МУЖ 96%" in male_row
+    assert "\033[33m" in male_row
+    assert "\033[31m" in female_row
+    assert "\033[35m" not in male_row
 
 
 def test_format_row_truncates_long_fields():
@@ -75,6 +118,7 @@ def test_print_header(capsys):
     assert "Voice Liveness Analyzer" in output
     assert "ФАЙЛ" in output
     assert "ВЕРДИКТ" in output
+    assert "ПОЛ" in output
     assert "ПРАВИЛО КАСКАДА" in output
     assert "╭" in output and "╮" in output
 

@@ -46,7 +46,7 @@ def test_model_and_vad_fingerprints_can_be_compared_without_loading_models(tmp_p
     assert "soxr" in first["versions"]
     assert first["source_files"]
     source_names = {Path(row["path"]).name for row in first["source_files"]}
-    assert {"constants.py", "decision.py", "dsp.py", "pipeline.py"} <= source_names
+    assert {"constants.py", "decision.py", "dsp.py", "pipeline.py", "metrics.py"} <= source_names
     assert first["created_at"]
     assert first["python"]
     assert first["platform"]
@@ -86,7 +86,23 @@ def test_collect_accepts_missing_model_and_vad(tmp_path):
     result = collect(tmp_path / "missing-model", tmp_path / "missing-vad.onnx")
 
     assert result["model_files"] == []
+    assert result["gender_model_files"] == []
     assert result["vad"] is None
+
+
+def test_collect_includes_gender_model_fingerprints(tmp_path):
+    gender_dir = tmp_path / "gender"
+    gender_dir.mkdir()
+    (gender_dir / "config.json").write_text("{}")
+    (gender_dir / "model.safetensors").write_bytes(b"gender weights")
+
+    result = collect(tmp_path / "missing-model", tmp_path / "missing-vad.onnx", gender_dir)
+
+    assert {Path(row["path"]).name for row in result["gender_model_files"]} == {
+        "config.json",
+        "model.safetensors",
+    }
+    assert result["model_files"] == []
 
 
 def test_provenance_cli_writes_json(tmp_path, monkeypatch, capsys):
@@ -94,6 +110,10 @@ def test_provenance_cli_writes_json(tmp_path, monkeypatch, capsys):
     model_dir.mkdir()
     (model_dir / "config.json").write_text("{}")
     (model_dir / "model.safetensors").write_bytes(b"weights")
+    gender_dir = tmp_path / "gender"
+    gender_dir.mkdir()
+    (gender_dir / "config.json").write_text("{}")
+    (gender_dir / "model.safetensors").write_bytes(b"gender weights")
     vad = tmp_path / "vad.onnx"
     vad.write_bytes(b"vad")
     output = tmp_path / "nested" / "provenance.json"
@@ -104,6 +124,8 @@ def test_provenance_cli_writes_json(tmp_path, monkeypatch, capsys):
             "provenance.py",
             "--model-path",
             str(model_dir),
+            "--gender-model-path",
+            str(gender_dir),
             "--vad-path",
             str(vad),
             "--output",
@@ -118,6 +140,10 @@ def test_provenance_cli_writes_json(tmp_path, monkeypatch, capsys):
     data = json.loads(output.read_text(encoding="utf-8"))
     assert data["schema"] == "voice-arena/analyzer-provenance@1"
     assert {Path(row["path"]).name for row in data["model_files"]} == {
+        "config.json",
+        "model.safetensors",
+    }
+    assert {Path(row["path"]).name for row in data["gender_model_files"]} == {
         "config.json",
         "model.safetensors",
     }

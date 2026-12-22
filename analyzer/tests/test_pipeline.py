@@ -25,6 +25,10 @@ def test_analyzer_initialization_wires_components(monkeypatch):
         def __init__(self, device):
             calls["spectrum"] = device
 
+    class FakeGender:
+        def __init__(self, model_path, device):
+            calls["gender"] = (model_path, device)
+
     monkeypatch.setattr(pipeline, "resolve_device", lambda device: torch.device("cpu"))
     monkeypatch.setattr(pipeline, "ensure_silero_vad", lambda path: path + ".vad")
     monkeypatch.setattr(
@@ -32,14 +36,22 @@ def test_analyzer_initialization_wires_components(monkeypatch):
         "ensure_wav2vec2",
         lambda path, model_id: f"{path}:{model_id}",
     )
+    monkeypatch.setattr(
+        pipeline,
+        "ensure_gender_model",
+        lambda path, model_id: f"{path}:{model_id}",
+    )
     monkeypatch.setattr(pipeline, "SileroVAD", FakeVad)
     monkeypatch.setattr(pipeline, "Wav2Vec2AntiSpoof", FakeDetector)
+    monkeypatch.setattr(pipeline, "Wav2Vec2GenderClassifier", FakeGender)
     monkeypatch.setattr(pipeline, "SpectrumAnalyzer", FakeSpectrum)
 
     analyzer = Analyzer(
         vad_path="vad.onnx",
         model_path="model-dir",
         model_id="model-id",
+        gender_model_path="gender-dir",
+        gender_model_id="gender-id",
         device="cpu",
     )
 
@@ -47,6 +59,7 @@ def test_analyzer_initialization_wires_components(monkeypatch):
     assert calls == {
         "vad": "vad.onnx.vad",
         "detector": ("model-dir:model-id", torch.device("cpu")),
+        "gender": ("gender-dir:gender-id", torch.device("cpu")),
         "spectrum": torch.device("cpu"),
     }
 
@@ -96,7 +109,7 @@ def test_collect_speech_reports_missing_speech():
     speech, reason = Analyzer._collect_speech(np.zeros(SAMPLE_RATE), [])
 
     assert speech is None
-    assert reason == "Нет речи"
+    assert reason == "VAD: речь не найдена"
 
 
 def test_collect_speech_skips_tiny_segments():
@@ -105,7 +118,7 @@ def test_collect_speech_skips_tiny_segments():
     speech, reason = Analyzer._collect_speech(audio, [(0.0, 0.01)])
 
     assert speech is None
-    assert reason == "Недостаточно данных"
+    assert reason == "VAD: речь слишком короткая"
 
 
 DSP_RESULT = {
@@ -126,7 +139,14 @@ class ExplodingComponent:
         raise AssertionError("detector must not be called")
 
 
-def make_analyzer(segments, spectrum_result=None, model_score=0.5):
+def make_analyzer(segments, spectrum_result=None, model_score=0.5, gender_result=None):
+    if gender_result is None:
+        gender_result = {
+            "label": "female",
+            "confidence": 0.9,
+            "female": 0.9,
+            "male": 0.1,
+        }
     analyzer = Analyzer.__new__(Analyzer)
     analyzer.vad = SimpleNamespace(speech_segments=lambda audio: segments)
     analyzer.spectrum = SimpleNamespace(
@@ -139,6 +159,12 @@ def make_analyzer(segments, spectrum_result=None, model_score=0.5):
         calls=[],
         predict=lambda speech: (
             analyzer.detector.calls.append(speech) or model_score
+        ),
+    )
+    analyzer.gender = SimpleNamespace(
+        calls=[],
+        predict=lambda speech: (
+            analyzer.gender.calls.append(speech) or gender_result
         ),
     )
     return analyzer
@@ -156,10 +182,14 @@ def test_analyze_returns_no_speech_result(monkeypatch):
     assert result["file"] == "voice.wav"
     assert result["spoof_score"] == 0.0
     assert result["verdict"] == "bonafide"
-    assert result["dsp_reason"] == "Нет речи"
+    assert result["dsp_reason"] == "VAD: речь не найдена"
     assert result["duration"] == 0.0
     assert result["num_segments"] == 0
     assert result["model_score"] == 0.0
+    assert result["predicted_gender"] == "unknown"
+    assert result["gender_confidence"] == 0.0
+    assert result["gender_female_probability"] == 0.0
+    assert result["gender_male_probability"] == 0.0
     assert result["flatness"] == 0.0
     assert result["rolloff_hz"] == 0.0
     assert result["latency_ms"] >= 0.0
@@ -174,7 +204,7 @@ def test_analyze_returns_insufficient_data_result(monkeypatch):
 
     result = analyzer.analyze("voice.wav")
 
-    assert result["dsp_reason"] == "Недостаточно данных"
+    assert result["dsp_reason"] == "VAD: речь слишком короткая"
     assert result["num_segments"] == 1
     assert result["duration"] == pytest.approx(0.01)
     assert result["verdict"] == "bonafide"
@@ -194,13 +224,18 @@ def test_analyze_combines_dsp_model_and_decision(monkeypatch):
     expected_speech = audio[SAMPLE_RATE // 2 : SAMPLE_RATE]
     np.testing.assert_array_equal(analyzer.spectrum.calls[0], expected_speech)
     np.testing.assert_array_equal(analyzer.detector.calls[0], expected_speech)
+    np.testing.assert_array_equal(analyzer.gender.calls[0], expected_speech)
     assert result["file"] == "voice.ogg"
     assert result["duration"] == pytest.approx(0.5)
     assert result["num_segments"] == 1
     assert result["spoof_score"] == 0.9
     assert result["verdict"] == "spoof"
-    assert result["dsp_reason"] == "Лазейка .ogg/ВЧ закрыта"
+    assert result["dsp_reason"] == "DSP: .ogg/.opus отключает flatness-лимит"
     assert result["model_score"] == 0.9
+    assert result["predicted_gender"] == "female"
+    assert result["gender_confidence"] == 0.9
+    assert result["gender_female_probability"] == 0.9
+    assert result["gender_male_probability"] == 0.1
     assert result["flatness"] == 0.4
     assert result["rolloff_hz"] == 3000.0
     assert result["spectrum_variance"] == 2500.0
@@ -228,7 +263,7 @@ def test_analyze_verdict_uses_strict_threshold(monkeypatch, threshold, expected_
 
     result = analyzer.analyze("voice.wav", spoof_threshold=threshold)
 
-    assert result["dsp_reason"] == "Базовый ML-анализ"
+    assert result["dsp_reason"] == "ML: базовая оценка"
     assert result["spoof_score"] == 0.4
     assert result["verdict"] == expected_verdict
 
@@ -261,6 +296,10 @@ def test_build_result_defaults_for_empty_dsp():
     assert result["spoof_score"] == 0.2
     assert result["verdict"] == "bonafide"
     assert result["model_score"] == 0.0
+    assert result["predicted_gender"] == "unknown"
+    assert result["gender_confidence"] == 0.0
+    assert result["gender_female_probability"] == 0.0
+    assert result["gender_male_probability"] == 0.0
     for key in (
         "flatness",
         "rolloff_hz",

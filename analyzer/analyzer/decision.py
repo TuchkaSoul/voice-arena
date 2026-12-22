@@ -25,6 +25,16 @@ FORCED_SPOOF_SCORE = 0.99
 DEGRADED_SPOOF_SCORE = 0.95
 SHIELD_MARGIN = 0.1
 
+RULE_ML_ABSOLUTE = "ML: оценка ≥ 0.985"
+RULE_DSP_DEGRADATION = "DSP: rolloff < 1400 Гц / UBR < 0.04"
+RULE_ML_F5_PRIORITY = "ML: F5-синтез (оценка > 0.97)"
+RULE_DSP_LOSSY_SHIELD_OFF = "DSP: .ogg/.opus отключает flatness-лимит"
+RULE_DSP_DEAD_TRACT_SHIELD_OFF = "DSP: тракт не жив → нет flatness-лимита"
+RULE_DSP_FLATNESS_LIMIT = "DSP: flatness-лимит (0.30–0.48)"
+RULE_DSP_HF_SMOOTHING = "DSP: flatness > 0.55 — сглаживание"
+RULE_DSP_HF_ARTIFACT = "DSP: flatness < 0.20 — шум ВЧ"
+RULE_ML_BASE = "ML: базовая оценка"
+
 
 def decide(
     dsp: dict[str, float],
@@ -41,10 +51,10 @@ def decide(
     lossy_compressed = ext in LOSSY_EXTS
 
     if model_score >= ML_ABSOLUTE_THRESHOLD:
-        return model_score, "Абсолютный приоритет ML"
+        return model_score, RULE_ML_ABSOLUTE
 
     if rolloff < ROLLOFF_MIN_HZ or (ubr < UBR_MIN and model_score > UBR_MODEL_MIN):
-        return max(model_score, DEGRADED_SPOOF_SCORE), "Деградация среза/формант"
+        return max(model_score, DEGRADED_SPOOF_SCORE), RULE_DSP_DEGRADATION
 
     if FLATNESS_SHIELD_MIN <= flatness <= FLATNESS_SHIELD_MAX:
         vocal_tract_alive = (
@@ -55,15 +65,17 @@ def decide(
         is_f5_anomaly = rolloff < F5_ROLLOFF_MAX_HZ and spec_var > F5_VARIANCE_MIN
 
         if model_score > F5_ML_THRESHOLD and is_f5_anomaly:
-            return model_score, "Приоритет ML (F5-синтез)"
+            return model_score, RULE_ML_F5_PRIORITY
         if not shield_allowed and model_score >= threshold:
-            return model_score, "Лазейка .ogg/ВЧ закрыта"
-        return max(0.0, min(model_score, threshold - SHIELD_MARGIN)), "Физика микрофона (Щит ВЧ)"
+            if lossy_compressed:
+                return model_score, RULE_DSP_LOSSY_SHIELD_OFF
+            return model_score, RULE_DSP_DEAD_TRACT_SHIELD_OFF
+        return max(0.0, min(model_score, threshold - SHIELD_MARGIN)), RULE_DSP_FLATNESS_LIMIT
 
     if flatness > FLATNESS_SMOOTH_MIN:
-        return FORCED_SPOOF_SCORE, "Аномалия ВЧ (Сглаживание)"
+        return FORCED_SPOOF_SCORE, RULE_DSP_HF_SMOOTHING
 
     if flatness < FLATNESS_ARTIFACT_MAX:
-        return FORCED_SPOOF_SCORE, "Аномалия ВЧ (Артефакты)"
+        return FORCED_SPOOF_SCORE, RULE_DSP_HF_ARTIFACT
 
-    return model_score, "Базовый ML-анализ"
+    return model_score, RULE_ML_BASE
